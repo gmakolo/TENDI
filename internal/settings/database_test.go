@@ -36,3 +36,22 @@ func TestLoadDatabaseRequiresCredentials(t *testing.T) {
 		t.Fatal("LoadDatabase() succeeded without required credentials")
 	}
 }
+
+func TestLoadCookieSecure(t *testing.T) {
+	t.Setenv("COOKIE_SECURE", "")
+	secure, err := LoadCookieSecure()
+	if err != nil || secure {
+		t.Fatalf("default cookie setting should be false, got secure=%t err=%v", secure, err)
+	}
+
+	t.Setenv("COOKIE_SECURE", "true")
+	secure, err = LoadCookieSecure()
+	if err != nil || !secure {
+		t.Fatalf("true cookie setting was not loaded: secure=%t err=%v", secure, err)
+	}
+
+	t.Setenv("COOKIE_SECURE", "sometimes")
+	if _, err := LoadCookieSecure(); err == nil {
+		t.Fatal("invalid cookie setting should return an error")
+	}
+}

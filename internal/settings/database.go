@@ -52,6 +52,17 @@ func LoadDatabase() (Database, error) {
 	return config, nil
 }
 
+// LoadCookieSecure controls whether the authentication cookie requires HTTPS.
+// It defaults to false for local HTTP development and should be true in production.
+func LoadCookieSecure() (bool, error) {
+	value := envOrDefault("COOKIE_SECURE", "false")
+	secure, err := strconv.ParseBool(value)
+	if err != nil {
+		return false, errors.New("COOKIE_SECURE must be true or false")
+	}
+	return secure, nil
+}
+
 // ConnectionString safely escapes credentials and database names for URL use.
 func (c Database) ConnectionString() string {
 	connectionURL := url.URL{

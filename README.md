@@ -26,6 +26,7 @@ $env:DB_PASSWORD = "choose-a-local-password"
 $env:DB_NAME = "tendi"
 $env:DB_SSLMODE = "disable"
 $env:DB_MAX_CONNS = "5"
+$env:COOKIE_SECURE = "false"
 ```
 
 Do not commit `.env` or put real credentials in source files.
@@ -38,7 +39,7 @@ Run the migration command from the project root:
 go run ./cmd/migrate up
 ```
 
-The initial migration intentionally creates no business tables. Goose records applied migrations in its `goose_db_version` table.
+Goose applies the initial no-op migration and the users/sessions migration. It records applied migrations in its `goose_db_version` table. The second migration creates only authentication tables.
 
 ## Run the API
 
@@ -46,7 +47,43 @@ The initial migration intentionally creates no business tables. Goose records ap
 go run ./cmd/api
 ```
 
-The API listens on port `8080`. `GET http://localhost:8080/health` checks that the API is running. The API can start even when database variables are missing; in that case, and whenever PostgreSQL cannot be reached, `GET http://localhost:8080/health/db` returns `503 Service Unavailable`.
+The API listens on port `8080`. `GET http://localhost:8080/health` checks that the API is running. The API can start even when database variables are missing; in that case, and whenever PostgreSQL cannot be reached, `GET http://localhost:8080/health/db` returns `503 Service Unavailable`. Authentication routes return `503` while the database is not configured.
+
+## Authentication
+
+All request bodies use JSON. Passwords must contain at least 8 characters. Email addresses are trimmed and converted to lowercase before they are stored or looked up.
+
+Register an account:
+
+```http
+POST /auth/register
+Content-Type: application/json
+
+{"full_name":"Ada Example","email":"Ada@example.com","password":"a-strong-password"}
+```
+
+Log in. On success, the server sets the `tendi_session` cookie; the response contains only the user's ID, full name, and email.
+
+```http
+POST /auth/login
+Content-Type: application/json
+
+{"email":"ada@example.com","password":"a-strong-password"}
+```
+
+Read the authenticated user (the browser sends the cookie automatically):
+
+```http
+GET /auth/me
+```
+
+Log out and revoke the current session:
+
+```http
+POST /auth/logout
+```
+
+Passwords are stored as Argon2id hashes. Session tokens are random, expire after seven days, and are stored in PostgreSQL only as SHA-256 hashes. The raw session token is held in an HttpOnly, SameSite=Lax cookie and is never returned in JSON. `COOKIE_SECURE=false` supports local HTTP development; set `COOKIE_SECURE=true` when serving the API over HTTPS in production.
 
 ## Run tests
 

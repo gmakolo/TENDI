@@ -6,12 +6,18 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/gmakolo/tendi/internal/auth"
 	"github.com/gmakolo/tendi/internal/database"
 	"github.com/gmakolo/tendi/internal/settings"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func main() {
+	cookieSecure, err := settings.LoadCookieSecure()
+	if err != nil {
+		log.Fatalf("cookie configuration is invalid: %v", err)
+	}
+
 	var pool *pgxpool.Pool
 	config, err := settings.LoadDatabase()
 	if err != nil {
@@ -33,6 +39,11 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", healthHandler)
 	mux.HandleFunc("/health/db", databaseHealthHandler(pinger))
+	var authService *auth.Service
+	if pool != nil {
+		authService = auth.NewService(auth.NewPostgresStore(pool))
+	}
+	registerAuthRoutes(mux, authService, cookieSecure)
 
 	server := &http.Server{
 		Addr:    ":8080",
